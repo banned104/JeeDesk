@@ -48,3 +48,10 @@ require (
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
 )
+
+// JeeDesk maintains a patched fork of go-webview2 in third_party/: upstream's errorCallback ends
+// with an unconditional os.Exit(1), so a transient WebView2 COM failure (typically MoveFocus while
+// the window re-arms after a hide/show cycle) kills the whole process with no report. The fork
+// reports and tolerates those instead. When upgrading go-webview2, re-apply the JeeDesk patches in
+// third_party/go-webview2/pkg/edge/chromium.go (search "JeeDesk patch").
+replace github.com/wailsapp/go-webview2 => ./third_party/go-webview2

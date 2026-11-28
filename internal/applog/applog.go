@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -42,6 +44,17 @@ func Setup(baseDir string) (string, func(), error) {
 	// io.MultiWriter stops at the first error, which used to swallow every line.
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	log.SetOutput(io.MultiWriter(file, bestEffortWriter{inner: os.Stderr}))
+
+	// A GUI build has no usable stderr, and the standard logger is not the only thing writing
+	// there: the runtime prints panics straight to fd 2, bypassing the log package. A panic on a
+	// goroutine without its own recover therefore vanished without a trace (no stack anywhere,
+	// the process just died) — seen 2026-11-29. The runtime re-reads the handle on every write
+	// (runtime.write1 calls GetStdHandle each time, no caching), so pointing the process
+	// STDERR slot at the log file makes every panic traceback land in app.log. os.Stderr itself
+	// is left alone: it already goes through bestEffortWriter in the MultiWriter, and replacing
+	// it would double every line.
+	_ = windows.SetStdHandle(windows.STD_ERROR_HANDLE, windows.Handle(file.Fd()))
+
 	return path, func() { _ = file.Close() }, nil
 }
 
